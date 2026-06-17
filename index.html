@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calculadora de Notas Académicas</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --primary-color: #2c3e50;
+            --secondary-color: #3498db;
+            --accent-color: #2ecc71;
+            --bg-color: #f5f6fa;
+            --panel-bg: #ffffff;
+            --text-color: #333;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+        }
+
+        header {
+            background-color: var(--primary-color);
+            color: white;
+            padding: 15px;
+            text-align: center;
+            font-size: 1.5rem;
+            font-weight: bold;
+        }
+
+        .main-container {
+            display: flex;
+            flex: 1;
+            position: relative;
+            overflow-x: hidden;
+        }
+
+        /* Paneles Colapsables */
+        .sidebar-left, .sidebar-right {
+            background-color: var(--panel-bg);
+            width: 280px;
+            transition: all 0.3s ease;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+            position: relative;
+            z-index: 10;
+        }
+
+        .sidebar-left.collapsed {
+            margin-left: -280px;
+        }
+
+        .sidebar-right.collapsed {
+            margin-right: -280px;
+        }
+
+        /* Botones de pestañas */
+        .toggle-btn {
+            position: absolute;
+            top: 20px;
+            background: var(--secondary-color);
+            color: white;
+            border: none;
+            padding: 10px 15px;
+            cursor: pointer;
+            border-radius: 0 5px 5px 0;
+            z-index: 11;
+            font-weight: bold;
+        }
+
+        .toggle-left-btn { left: 280px; transition: left 0.3s ease; }
+        .sidebar-left.collapsed + .toggle-left-btn { left: 0; }
+
+        .toggle-right-btn { right: 280px; transition: right 0.3s ease; border-radius: 5px 0 0 5px; }
+        .sidebar-right.collapsed .toggle-right-btn { right: 0; }
+
+        /* Contenido de Paneles */
+        .panel-content {
+            padding: 20px;
+        }
+
+        .course-btn {
+            display: block;
+            width: 100%;
+            padding: 12px;
+            margin-bottom: 10px;
+            background: #e9ecef;
+            border: 2px solid transparent;
+            border-radius: 5px;
+            text-align: left;
+            cursor: pointer;
+            font-weight: 600;
+        }
+
+        .course-btn.active {
+            background: var(--secondary-color);
+            color: white;
+        }
+
+        /* Centro de la calculadora */
+        .calculator-content {
+            flex: 1;
+            padding: 30px;
+            overflow-y: auto;
+        }
+
+        .eval-block {
+            background: white;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 25px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+        }
+
+        .eval-title {
+            color: var(--primary-color);
+            border-bottom: 2px solid #eee;
+            padding-bottom: 8px;
+            margin-bottom: 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .sub-item {
+            display: grid;
+            grid-template-columns: 2fr 1fr 1fr;
+            gap: 15px;
+            margin-bottom: 10px;
+            align-items: center;
+        }
+
+        label { font-weight: 500; font-size: 0.9rem; }
+        input[type="number"] {
+            padding: 6px 10px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            width: 100%;
+        }
+
+        .percentage-input {
+            background-color: #fff9db;
+        }
+
+        .eval-result {
+            margin-top: 15px;
+            padding-top: 10px;
+            border-top: 1px dashed #ccc;
+            font-weight: bold;
+            display: flex;
+            justify-content: space-between;
+            background: #f8f9fa;
+            padding: 10px;
+            border-radius: 4px;
+        }
+
+        /* Sección Final */
+        .final-score-section {
+            background: var(--primary-color);
+            color: white;
+            padding: 20px;
+            border-radius: 8px;
+            text-align: center;
+            font-size: 1.5rem;
+            margin-bottom: 25px;
+        }
+
+        .predictions-section {
+            background: #e8f4fd;
+            border-left: 5px solid var(--secondary-color);
+            padding: 20px;
+            border-radius: 4px;
+            margin-bottom: 25px;
+        }
+
+        .predictions-section h3 { margin-bottom: 10px; color: var(--primary-color); }
+
+        .motivation-section {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            text-align: center;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+        }
+
+        .motivation-section img {
+            max-width: 100%;
+            height: auto;
+            max-height: 250px;
+            margin-top: 15px;
+            border-radius: 8px;
+        }
+
+        .chart-container {
+            margin-bottom: 20px;
+            height: 220px;
+        }
+    </style>
+</head>
+<body>
+
+    <header>Plataforma de Gestión de Notas de Cursos</header>
+
+    <div class="main-container">
+        
+        <div class="sidebar-left" id="sidebarLeft">
+            <div class="panel-content">
+                <h3 style="margin-bottom: 15px;">Mis Cursos</h3>
+                <button class="course-btn active" onclick="changeCourse('negicios')">Introducción a los negocios</button>
+                <button class="course-btn" onclick="changeCourse('creatividad')">Creatividad e Innovación</button>
+                <button class="course-btn" onclick="changeCourse('comunicacion')">Comunicación efectiva empresarial</button>
+            </div>
+        </div>
+        <button class="toggle-btn toggle-left-btn" onclick="toggleLeft()">☰ Cursos</button>
+
+        <div class="calculator-content">
+            <h2 id="currentCourseTitle" style="margin-bottom: 20px; color: var(--primary-color);">Introducción a los negocios</h2>
+            
+            <div class="eval-block" id="eval1">
+                <div class="eval-title">
+                    <h3>Evaluación Continua 1</h3>
+                    <div style="display:flex; align-items:center; gap:5px;">
+                        <label>Peso EC1 (%):</label>
+                        <input type="number" id="weight_ec1" value="30" min="0" max="100" style="width:70px;" oninput="calculateAll()">
+                    </div>
+                </div>
+                <div class="sub-item"><span></span><label>Nota (0-20)</label><label>Peso (%)</label></div>
+                <div class="sub-item"><span>FORO:</span><input type="number" id="n_f1" value="0" min="0" max="20" oninput="calculateAll()"><input type="number" id="w_f1" value="10" class="percentage-input" oninput="calculateAll()"></div>
+                <div class="sub-item"><span>PARTICIPACIÓN ACTIVA:</span><input type="number" id="n_p1" value="0" min="0" max="20" oninput="calculateAll()"><input type="number" id="w_p1" value="20" class="percentage-input" oninput="calculateAll()"></div>
+                <div class="sub-item"><span>CUESTIONARIO:</span><input type="number" id="n_c1" value="0" min="0" max="20" oninput="calculateAll()"><input type="number" id="w_c1" value="30" class="percentage-input" oninput="calculateAll()"></div>
+                <div class="sub-item"><span>EVIDENCIA EVALUATIVA:</span><input type="number" id="n_e1" value="0" min="0" max="20" oninput="calculateAll()"><input type="number" id="w_e1" value="40" class="percentage-input" oninput="calculateAll()"></div>
+                
+                <div class="eval-result"><span>Nota Final EC1:</span><span id="res_ec1">0.00</span></div>
+            </div>
+
+            <div class="eval-block" id="eval2">
+                <div class="eval-title">
+                    <h3>Evaluación Continua 2</h3>
+                    <div style="display:flex; align-items:center; gap:5px;">
+                        <label>Peso EC2 (%):</label>
+                        <input type="number" id="weight_ec2" value="30" min="0" max="100" style="width:70px;" oninput="calculateAll()">
+                    </div>
+                </div>
+                <div class="sub-item"><span></span><label>Nota (0-20)</label><label>Peso (%)</label></div>
+                <div class="sub-item"><span>FORO:</span><input type="number" id="n_f2" value="0" min="0" max="20" oninput="calculateAll()"><input type="number" id="w_f2" value="10" class="percentage-input" oninput="calculateAll()"></div>
+                <div class="sub-item"><span>PARTICIPACIÓN ACTIVA:</span><input type="number" id="n_p2" value="0" min="0" max="20" oninput="calculateAll()"><input type="number" id="w_p2" value="20" class="percentage-input" oninput="calculateAll()"></div>
+                <div class="sub-item"><span>CUESTIONARIO:</span><input type="number" id="n_c2" value="0" min="0" max="20" oninput="calculateAll()"><input type="number" id="w_c2" value="30" class="percentage-input" oninput="calculateAll()"></div>
+                <div class="sub-item"><span>EVIDENCIA EVALUATIVA:</span><input type="number" id="n_e2" value="0" min="0" max="20" oninput="calculateAll()"><input type="number" id="w_e2" value="40" class="percentage-input" oninput="calculateAll()"></div>
+                
+                <div class="eval-result"><span>Nota Final EC2:</span><span id="res_ec2">0.00</span></div>
+            </div>
+
+            <div class="eval-block" id="eval3">
+                <div class="eval-title">
+                    <h3>Evaluación Continua 3</h3>
+                    <div style="display:flex; align-items:center; gap:5px;">
+                        <label>Peso EC3 (%):</label>
+                        <input type="number" id="weight_ec3" value="40" min="0" max="100" style="width:70px;" oninput="calculateAll()">
+                    </div>
+                </div>
+                <div class="sub-item"><span></span><label>Nota (0-20)</label><label>Peso (%)</label></div>
+                <div class="sub-item"><span>FORO:</span><input type="number" id="n_f3" value="0" min="0" max="20" oninput="calculateAll()"><input type="number" id="w_f3" value="10" class="percentage-input" oninput="calculateAll()"></div>
+                <div class="sub-item"><span>PARTICIPACIÓN ACTIVA:</span><input type="number" id="n_p3" value="0" min="0" max="20" oninput="calculateAll()"><input type="number" id="w_p3" value="20" class="percentage-input" oninput="calculateAll()"></div>
+                <div class="sub-item"><span>CUESTIONARIO:</span><input type="number" id="n_c3" value="0" min="0" max="20" oninput="calculateAll()"><input type="number" id="w_c3" value="30" class="percentage-input" oninput="calculateAll()"></div>
+                <div class="sub-item"><span>EVIDENCIA EVALUATIVA:</span><input type="number" id="n_e3" value="0" min="0" max="20" oninput="calculateAll()"><input type="number" id="w_e3" value="40" class="percentage-input" oninput="calculateAll()"></div>
+                
+                <div class="eval-result"><span>Nota Final EC3:</span><span id="res_ec3">0.00</span></div>
+            </div>
+
+            <div class="final-score-section">
+                Nota Final del Curso: <span id="course_final_score">0.00</span>
+            </div>
+
+            <div class="predictions-section">
+                <h3>Predicciones de Aprobación</h3>
+                <div id="prediction_output">Cargando análisis...</div>
+            </div>
+
+            <div class="motivation-section">
+                <h3>Estado del Estudiante</h3>
+                <p id="motivational_text" style="font-size: 1.1rem; font-weight: 500; margin-top: 10px;"></p>
+                <img src="https://i.postimg.cc/5Nsgdf60/Whats-App-Image-2026-06-17-at-6-32-55-PM.jpg" alt="Motivación Académica">
+            </div>
+        </div>
+
+        <div class="sidebar-right" id="sidebarRight">
+            <button class="toggle-btn toggle-right-btn" onclick="toggleRight()">Gráficos 📊</button>
+            <div class="panel-content" style="padding-top: 60px;">
+                <h3 style="text-align: center; margin-bottom: 15px;">Visualización</h3>
+                <div class="chart-container">
+                    <canvas id="barChart"></canvas>
+                </div>
+                <div class="chart-container">
+                    <canvas id="pieChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // Funciones para colapsar y expandir paneles laterales
+        function toggleLeft() {
+            document.getElementById('sidebarLeft').classList.toggle('collapsed');
+        }
+        function toggleRight() {
+            document.getElementById('sidebarRight').classList.toggle('collapsed');
+        }
+
+        // Simulación de almacenamiento de datos por curso
+        let currentCourse = 'negicios';
+        const coursesNames = {
+            'negicios': 'Introducción a los negocios',
+            'creatividad': 'Creatividad e Innovación',
+            'comunicacion': 'Comunicación efectiva empresarial'
+        };
+
+        function changeCourse(courseKey) {
+            currentCourse = courseKey;
+            document.getElementById('currentCourseTitle').innerText = coursesNames[courseKey];
+            document.querySelectorAll('.course-btn').forEach(btn => btn.classList.remove('active'));
+            event.target.classList.add('active');
+            
+            // Reestablecer/Cargar datos aleatorios o limpios para simular cambio de curso
+            calculateAll();
+        }
+
+        // Inicializar Gráficos de Chart.js
+        const ctxBar = document.getElementById('barChart').getContext('2d');
+        const ctxPie = document.getElementById('pieChart').getContext('2d');
+
+        let barChart = new Chart(ctxBar, {
+            type: 'bar',
+            data: {
+                labels: ['EC1', 'EC2', 'EC3'],
+                datasets: [{
+                    label: 'Notas Obtenidas',
+                    data: [0, 0, 0],
+                    backgroundColor: ['#3498db', '#2ecc71', '#e74c3c']
+                }]
+            },
+            options: { responsive: true, maintainAspectRatio: false, scales: { y: { min: 0, max: 20 } } }
+        });
+
+        let pieChart = new Chart(ctxPie, {
+            type: 'pie',
+            data: {
+                labels: ['EC1 (Peso)', 'EC2 (Peso)', 'EC3 (Peso)'],
+                datasets: [{
+                    data: [30, 30, 40],
+                    backgroundColor: ['#3498db', '#2ecc71', '#e74c3c']
+                }]
+            },
+            options: { responsive: true, maintainAspectRatio: false }
+        });
+
+        // Lógica Matemática de la Calculadora
+        function calculateAll() {
+            // EC1
+            let n_f1 = parseFloat(document.getElementById('n_f1').value) || 0;
+            let w_f1 = parseFloat(document.getElementById('w_f1').value) || 0;
+            let n_p1 = parseFloat(document.getElementById('n_p1').value) || 0;
+            let w_p1 = parseFloat(document.getElementById('w_p1').value) || 0;
+            let n_c1 = parseFloat(document.getElementById('n_c1').value) || 0;
+            let w_c1 = parseFloat(document.getElementById('w_c1').value) || 0;
+            let n_e1 = parseFloat(document.getElementById('n_e1').value) || 0;
+            let w_e1 = parseFloat(document.getElementById('w_e1').value) || 0;
+            
+            let total_w1 = w_f1 + w_p1 + w_c1 + w_e1;
+            let score_ec1 = total_w1 > 0 ? ((n_f1*w_f1) + (n_p1*w_p1) + (n_c1*w_c1) + (n_e1*w_e1)) / total_w1 : 0;
+            document.getElementById('res_ec1').innerText = score_ec1.toFixed(2);
+
+            // EC2
+            let n_f2 = parseFloat(document.getElementById('n_f2').value) || 0;
+            let w_f2 = parseFloat(document.getElementById('w_f2').value) || 0;
+            let n_p2 = parseFloat(document.getElementById('n_p2').value) || 0;
+            let w_p2 = parseFloat(document.getElementById('w_p2').value) || 0;
+            let n_c2 = parseFloat(document.getElementById('n_c2').value) || 0;
+            let w_c2 = parseFloat(document.getElementById('w_c2').value) || 0;
+            let n_e2 = parseFloat(document.getElementById('n_e2').value) || 0;
+            let w_e2 = parseFloat(document.getElementById('w_e2').value) || 0;
+            
+            let total_w2 = w_f2 + w_p2 + w_c2 + w_e2;
+            let score_ec2 = total_w2 > 0 ? ((n_f2*w_f2) + (n_p2*w_p2) + (n_c2*w_c2) + (n_e2*w_e2)) / total_w2 : 0;
+            document.getElementById('res_ec2').innerText = score_ec2.toFixed(2);
+
+            // EC3
+            let n_f3 = parseFloat(document.getElementById('n_f3').value) || 0;
+            let w_f3 = parseFloat(document.getElementById('w_f3').value) || 0;
+            let n_p3 = parseFloat(document.getElementById('n_p3').value) || 0;
+            let w_p3 = parseFloat(document.getElementById('w_p3').value) || 0;
+            let n_c3 = parseFloat(document.getElementById('n_c3').value) || 0;
+            let w_c3 = parseFloat(document.getElementById('w_c3').value) || 0;
+            let n_e3 = parseFloat(document.getElementById('n_e3').value) || 0;
+            let w_e3 = parseFloat(document.getElementById('w_e3').value) || 0;
+            
+            let total_w3 = w_f3 + w_p3 + w_c3 + w_e3;
+            let score_ec3 = total_w3 > 0 ? ((n_f3*w_f3) + (n_p3*w_p3) + (n_c3*w_c3) + (n_e3*w_e3)) / total_w3 : 0;
+            document.getElementById('res_ec3').innerText = score_ec3.toFixed(2);
+
+            // Nota Final del Curso Basado en Pesos Globales
+            let weight_ec1 = parseFloat(document.getElementById('weight_ec1').value) || 0;
+            let weight_ec2 = parseFloat(document.getElementById('weight_ec2').value) || 0;
+            let weight_ec3 = parseFloat(document.getElementById('weight_ec3').value) || 0;
+
+            let global_weights = weight_ec1 + weight_ec2 + weight_ec3;
+            let final_course_score = global_weights > 0 ? ((score_ec1 * weight_ec1) + (score_ec2 * weight_ec2) + (score_ec3 * weight_ec3)) / global_weights : 0;
+            
+            document.getElementById('course_final_score').innerText = final_course_score.toFixed(2);
+
+            // Sección de Predicciones (Meta mínima por EC es 12.5)
+            let predictionHTML = "";
+            let minTarget = 12.5;
+            
+            predictionHTML += `<p>• <strong>Evaluación Continua 1:</strong> ${score_ec1 >= minTarget ? '✅ Cumpliste con la meta mínima (12.5)' : '❌ No alcanzaste el 12.5 ideal en esta sección.'}</p>`;
+            predictionHTML += `<p>• <strong>Evaluación Continua 2:</strong> ${score_ec2 >= minTarget ? '✅ Cumpliste con la meta mínima (12.5)' : '❌ No alcanzaste el 12.5 ideal en esta sección.'}</p>`;
+            predictionHTML += `<p>• <strong>Evaluación Continua 3:</strong> ${score_ec3 >= minTarget ? '✅ Cumpliste con la meta mínima (12.5)' : '❌ No alcanzaste el 12.5 ideal en esta sección.'}</p>`;
+            
+            let missingForFourteen = 12.5 - final_course_score;
+            if(missingForFourteen > 0) {
+                predictionHTML += `<p style='margin-top:10px; color:#c0392b;'><strong>Predicción Global:</strong> Te faltan un promedio de ${missingForFourteen.toFixed(2)} puntos ponderados en general para asegurar la aprobación holgada del curso.</p>`;
+            } else {
+                predictionHTML += `<p style='margin-top:10px; color:#27ae60;'><strong>Predicción Global:</strong> ¡Manteniendo este ritmo ya tienes la aprobación asegurada en base al promedio mínimo!</p>`;
+            }
+            document.getElementById('prediction_output').innerHTML = predictionHTML;
+
+            // Mensajes alentadores dinámicos
+            let motivationalText = "";
+            if (final_course_score >= 12.5) {
+                motivationalText = "¡Excelente trabajo! Vas por un camino extraordinario. Estás aprobado con " + final_course_score.toFixed(2) + ". ¡Sigue esforzándote para conseguir la excelencia total!";
+            } else {
+                let pointsNeeded = 12.5 - final_course_score;
+                motivationalText = "¡No te rindas! Te faltan solo " + pointsNeeded.toFixed(2) + " puntos para llegar a la nota aprobatoria ideal de 12.5. Ajusta los pesos, analiza tus evaluaciones y ¡tú puedes lograrlo!";
+            }
+            document.getElementById('motivational_text').innerText = motivationalText;
+
+            // Actualizar Gráficos dinámicamente
+            barChart.data.datasets[0].data = [score_ec1, score_ec2, score_ec3];
+            barChart.update();
+
+            pieChart.data.datasets[0].data = [weight_ec1, weight_ec2, weight_ec3];
+            pieChart.update();
+        }
+
+        // Ejecución inicial para pintar datos en cero
+        calculateAll();
+    </script>
+</body>
+</html>
